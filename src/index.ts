@@ -1,10 +1,16 @@
 import { Hono } from 'hono'
 import { createTransport } from './mcp/server'
+import authRoute from './routes/auth'
+import cronRoute from './routes/cron'
+import integrationsRoute from './routes/integrations'
 import importRoute from './routes/import'
 import trendsRoute from './routes/trends'
+import withingsRoute from './routes/withings'
 import { db } from './db'
 import * as schema from './db/schema'
 import { bearerAuth } from 'hono/bearer-auth'
+import { cors } from 'hono/cors'
+import { jwt } from 'hono/jwt'
 
 if (!Bun.env.API_KEY) {
   throw new Error('API_KEY environment variable is not set')
@@ -12,16 +18,20 @@ if (!Bun.env.API_KEY) {
 
 const app = new Hono().basePath('/api')
 
-app.use('*', bearerAuth({ token: Bun.env.API_KEY }))
+app.use("*", cors({
+  origin: [Bun.env.FRONT_END_URL!]
+}))
 
-app.get('/', async (c) => {
-  const result = await db.select().from(schema.macrofactorDaily);
+app.use('/integrations/*', jwt({ secret: Bun.env.JWT_SECRET!, alg: "HS256" }))
+app.use('/import/*', bearerAuth({ token: Bun.env.API_KEY! }))
+app.use('/trends/*', bearerAuth({ token: Bun.env.API_KEY! }))
 
-  return c.json(result)
-})
-
+app.route('/auth', authRoute)
+app.route('/cron', cronRoute)
+app.route('/integrations', integrationsRoute)
 app.route('/import', importRoute)
 app.route('/trends', trendsRoute)
+app.route('/withings', withingsRoute)
 
 Bun.serve({
   port: 3010,

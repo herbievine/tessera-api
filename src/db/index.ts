@@ -7,4 +7,4 @@ const sqlite = new Database(Bun.env.DB_FILE_NAME);
 
 sqlite.run('PRAGMA journal_mode = WAL;')
 
-export const db = drizzle({ client: sqlite, schema });
+export const db = drizzle({ client: sqlite, relations: schema.relations, schema });

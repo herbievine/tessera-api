@@ -1,8 +1,42 @@
 // schema/user.ts
 import { sqliteTable, text, integer, real, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
-import { drizzle } from 'drizzle-orm/bun-sqlite';
-import { eq } from 'drizzle-orm';
 import { id } from '../utils/id';
+import { defineRelations } from 'drizzle-orm';
+
+export const users = sqliteTable('users', {
+  id: text('id').primaryKey().$defaultFn(() => id()),
+
+  name: text('name').notNull(),
+  email: text('email').notNull(),
+  password: text('password').notNull(),
+  apiKeyHash: text('api_key').notNull(),
+
+  createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(() => new Date()),
+});
+
+export const integrations = sqliteTable('integrations', {
+  id: text('id').primaryKey().$defaultFn(() => id()),
+
+  vendor: text({ enum: ['withings'] }).notNull(),
+  accessToken: text('access_token').notNull(),
+  refreshToken: text('refresh_token').notNull(),
+  externalUserId: text('external_user_id').notNull(),
+  scope: text('scope').notNull(),
+  expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+
+  userId: text('user_id').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(() => new Date()),
+});
+
+export const relations = defineRelations({ users, integrations }, (r) => ({
+	users: {
+		integrations: r.many.integrations({
+			from: r.users.id,
+			to: r.integrations.userId,
+      alias: 'user_integrations',
+		}),
+	}
+}))
 
 export const macrofactorDaily = sqliteTable('macrofactor_daily', {
   id: text('id').primaryKey().$defaultFn(() => id()),
@@ -75,9 +109,9 @@ export const macrofactorDaily = sqliteTable('macrofactor_daily', {
 
   importedAt: integer('imported_at', { mode: 'timestamp' }).$defaultFn(() => new Date()),
   raw: text('raw', { mode: "json" }),
-}, (table) => ({
-  dateIdx: uniqueIndex('idx_date').on(table.date),
-}));
+}, (t) => [
+  index('idx_date').on(t.date),
+]);
 
 // // --- NARROW TABLE: Withings, Manual, Other Sources ---
 // export const observations = sqliteTable('observations', {
